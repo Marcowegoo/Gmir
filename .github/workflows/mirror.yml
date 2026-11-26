@@ -1,0 +1,39 @@
+name: Mirror VPN Gate CSV to Release
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-release-csv:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Fetch and clean CSV
+        run: python scripts/update_vpngate.py
+
+      - name: Ensure release exists and upload CSV
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: "latest-csv"
+        run: |
+          if ! gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release create "$TAG_NAME" \
+              --title "Latest VPN Gate CSV" \
+              --notes "Automated mirror of VPN Gate CSV list."
+          fi
+          gh release upload "$TAG_NAME" vpngate.csv --clobber
